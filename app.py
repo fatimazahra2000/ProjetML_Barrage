@@ -14,7 +14,6 @@ st.set_page_config(
     initial_sidebar_state="expanded"
 )
 
-# Injection CSS pour un rendu hautement professionnel et épuré
 st.markdown("""
     <style>
         @import url('https://fonts.googleapis.com/css2?family=Inter:wght=400;500;600;700&display=swap');
@@ -22,34 +21,39 @@ st.markdown("""
         .main { background-color: #f8fafc; }
         html, body, [data-testid="stSidebar"] { font-family: 'Inter', sans-serif; }
         
-        /* Style des cartes métriques modernes */
         .metric-card {
             background-color: #ffffff;
             padding: 22px;
             border-radius: 12px;
-            box-shadow: 0 4px 6px -1px rgb(0 0 0 / 0.05), 0 2px 4px -2px rgb(0 0 0 / 0.05);
+            box-shadow: 0 4px 6px -1px rgb(0 0 0 / 0.05);
             margin-bottom: 15px;
             border: 1px solid #f1f5f9;
-            transition: all 0.3s cubic-bezier(0.4, 0, 0.2, 1);
-        }
-        .metric-card:hover {
-            transform: translateY(-2px);
-            box-shadow: 0 10px 15px -3px rgb(0 0 0 / 0.1), 0 4px 6px -4px rgb(0 0 0 / 0.1);
         }
         
-        /* Titres corporatifs */
-        h1, h2, h3, h4, h5, h6 { 
-            color: #0f172a; 
-            font-weight: 700 !important;
-            letter-spacing: -0.02em;
+        /* CONTENEURS D'ALERTE CONDENSÉS */
+        .custom-alert-container {
+            display: flex;
+            align-items: center;
+            border-radius: 8px;
+            padding: 16px 20px;
+            margin-bottom: 25px;
+            margin-top: 10px;
+            box-shadow: 0 4px 6px -1px rgba(0, 0, 0, 0.05);
+            border: 1px solid transparent;
         }
         
-        /* Personnalisation des boutons */
-        .stButton>button {
-            border-radius: 8px !important;
-            padding: 0.6rem 1.5rem !important;
-            font-weight: 600 !important;
-        }
+        .alert-theme-danger { background-color: #fef2f2; border-color: #fee2e2; color: #991b1b; }
+        .alert-theme-warning { background-color: #fffbec; border-color: #ffe0b2; color: #b45309; }
+        .alert-theme-info { background-color: #eef2ff; border-color: #e0e7ff; color: #3730a3; }
+        .alert-theme-success { background-color: #f0fdf4; border-color: #dcfce7; color: #166534; }
+        
+        .custom-alert-icon { margin-right: 16px; display: flex; align-items: center; flex-shrink: 0; }
+        .custom-alert-content { flex-grow: 1; }
+        .custom-alert-title { font-size: 15px; font-weight: 700 !important; margin-bottom: 2px; }
+        .custom-alert-description { font-size: 14px; line-height: 1.4; }
+        
+        h1, h2, h3, h4, h5, h6 { color: #0f172a; font-weight: 700 !important; }
+        .stButton>button { border-radius: 8px !important; padding: 0.6rem 1.5rem !important; font-weight: 600 !important; }
     </style>
 """, unsafe_allow_html=True)
 
@@ -141,7 +145,6 @@ def fetch_usgs_data(station_id, backup_elevation):
 def fetch_openmeteo_realtime(lat, lon):
     url = f"https://api.open-meteo.com/v1/forecast?latitude={lat}&longitude={lon}&daily=temperature_2m_max,temperature_2m_min,precipitation_sum,wind_direction_10m_dominant,shortwave_radiation_sum,relative_humidity_2m_max&timezone=auto"
     
-    # Jeu de données de secours (Fallback complet et robuste)
     dates_fallback = [(datetime.now() + pd.Timedelta(days=i)).strftime('%d %b') for i in range(7)]
     df_trend_fallback = pd.DataFrame({
         'Date': dates_fallback,
@@ -159,14 +162,12 @@ def fetch_openmeteo_realtime(lat, lon):
         response = requests.get(url, timeout=12)
         if response.status_code == 200:
             res = response.json()['daily']
-            
             df_trend = pd.DataFrame({
                 'Date': [datetime.strptime(d, '%Y-%m-%d').strftime('%d %b') for d in res['time']],
                 'Temp Max (°C)': [t if t is not None else 22.0 for t in res['temperature_2m_max']],
                 'Temp Min (°C)': [t if t is not None else 12.0 for t in res['temperature_2m_min']],
                 'Précipitations (mm)': [p if p is not None else 0.0 for p in res['precipitation_sum']]
             })
-            
             return {
                 'current': {
                     'tmax': res['temperature_2m_max'][0] if res['temperature_2m_max'][0] is not None else 22.0,
@@ -223,7 +224,6 @@ if st.button("Synchroniser les donnees d'API & Lancer le Modele IA", type="prima
         inflow_brut = outflow_reel_m3s * 1.05 if outflow_reel_m3s > 0 else 0.13
         current_month = datetime.now().month
 
-        # Alignement avec le transformateur de caractéristiques
         DOCK_DATA_SCALER = {
             'LONG': infos_barrage["long"], 'LAT': infos_barrage["lat"], 'storage': storage_brut, 
             'inflow': np.log1p(inflow_brut), 'elevation': elevation_ft, 'evaporation': 0.007, 
@@ -251,10 +251,9 @@ if st.button("Synchroniser les donnees d'API & Lancer le Modele IA", type="prima
         st.markdown("---")
         
         # ==========================================
-        # CONFIGURATION DES CARTES MÉTRIQUES CSS
+        # CARTES MÉTRIQUES
         # ==========================================
         col1, col2, col3, col4 = st.columns(4)
-        
         with col1:
             label_elev = "Elevation (Capteur)" if hydrology['is_realtime_elev'] else "Elevation Specifiee (NID)"
             st.markdown(f"""<div class="metric-card" style="border-top: 4px solid #0ea5e9;">
@@ -285,67 +284,102 @@ if st.button("Synchroniser les donnees d'API & Lancer le Modele IA", type="prima
             </div>""", unsafe_allow_html=True)
 
         # ==========================================
-        # STRUCTURATION PAR ONGLETS ET VISUALISATIONS
+        # ONGLETS ET ALERTES DIRECTES (MAX 4 LIGNES)
         # ==========================================
-        tab1, tab2 = st.tabs(["Analyse Hydrologique & Debits", "Chroniques Meteorologiques (Donnees Reelles)"])
+        tab1, tab2 = st.tabs(["Analyse Hydrologique & Debits", "Chroniques Meteorologiques"])
         
         with tab1:
             g1, g2 = st.columns([2, 1])
             with g1:
-                st.markdown("##### Confrontation des Debits : Reel vs Modele XGBoost")
-                df_g = pd.DataFrame({
-                    'Source': ['Observation Reelle', 'Estimation Modele'],
-                    'Debit (m³/s)': [outflow_reel_m3s, prediction]
-                })
-                st.bar_chart(df_g, x='Source', y='Debit (m³/s)', color='Source', use_container_width=True)
+                st.markdown("##### Statut de Vigilance du Barrage")
+                
+                seuil_critique_haut = 5.0  
+                seuil_critique_bas = 0.05  
+                
+                svg_icon = """<svg width="22" height="22" viewBox="0 0 24 24" fill="none" xmlns="http://www.w3.org/2000/svg"><path d="M12 9V14M12 17.01L12.01 16.998M12 21.75C17.3848 21.75 21.75 17.3848 21.75 12C21.75 6.61522 17.3848 2.25 12 2.25C6.61522 2.25 2.25 6.61522 2.25 12C2.25 17.3848 6.61522 21.75 12 21.75Z" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg>"""
+                
+                # 1. ANTICIPATION CRUE (VIGILANCE ORANGE)
+                if prediction > seuil_critique_haut and outflow_reel_m3s <= seuil_critique_haut:
+                    st.markdown(f"""
+                    <div class="custom-alert-container alert-theme-warning">
+                        <div class="custom-alert-icon">{svg_icon}</div>
+                        <div class="custom-alert-content">
+                            <div class="custom-alert-title">Alerte : Risque de Crue (Anticipation IA)</div>
+                            <div class="custom-alert-description">
+                                <strong>Problème :</strong> Le modèle XGBoost prévoit une hausse critique immédiate à {prediction:.2f} m³/s.<br>
+                                <strong>Action :</strong> Ouvrir préventivement les vannes de décharge pour réguler la retenue.
+                            </div>
+                        </div>
+                    </div>
+                    """, unsafe_allow_html=True)
+                    
+                # 2. CRUE AVÉRÉE (VIGILANCE ROUGE)
+                elif outflow_reel_m3s > seuil_critique_haut:
+                    st.markdown(f"""
+                    <div class="custom-alert-container alert-theme-danger">
+                        <div class="custom-alert-icon">{svg_icon}</div>
+                        <div class="custom-alert-content">
+                            <div class="custom-alert-title">Urgence : Crue en cours (Seuil Dépassé)</div>
+                            <div class="custom-alert-description">
+                                <strong>Problème :</strong> Le débit observé ({outflow_reel_m3s:.2f} m³/s) dépasse le seuil maximal de sécurité.<br>
+                                <strong>Action :</strong> Activer immédiatement le protocole d'urgence et évacuer les zones avales.
+                            </div>
+                        </div>
+                    </div>
+                    """, unsafe_allow_html=True)
+                    
+                # 3. SÉCHERESSE (VIGILANCE INDIGO)
+                elif prediction < seuil_critique_bas:
+                    st.markdown(f"""
+                    <div class="custom-alert-container alert-theme-info">
+                        <div class="custom-alert-icon">{svg_icon}</div>
+                        <div class="custom-alert-content">
+                            <div class="custom-alert-title">Alerte : Sécheresse / Étiage Sévère</div>
+                            <div class="custom-alert-description">
+                                <strong>Problème :</strong> Chute drastique du débit sous le seuil écologique ({prediction:.4f} m³/s).<br>
+                                <strong>Action :</strong> Restreindre la distribution d'eau non prioritaire et maximiser le stockage.
+                            </div>
+                        </div>
+                    </div>
+                    """, unsafe_allow_html=True)
+                    
+                # 4. SITUATION STABLE (VIGILANCE VERTE)
+                else:
+                    st.markdown("""
+                    <div class="custom-alert-container alert-theme-success">
+                        <div class="custom-alert-icon"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" xmlns="http://www.w3.org/2000/svg"><path d="M9 12L11 14L15 10M12 21.75C17.3848 21.75 21.75 17.3848 21.75 12C21.75 6.61522 17.3848 2.25 12 2.25C6.61522 2.25 2.25 6.61522 2.25 12C2.25 17.3848 6.61522 21.75 12 21.75Z" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg></div>
+                        <div class="custom-alert-content">
+                            <div class="custom-alert-title">Situation Normale : Aucun Problème</div>
+                            <div class="custom-alert-description">
+                                <strong>Statut :</strong> Les flux observés et estimés sont parfaitement stables.<br>
+                                <strong>Action :</strong> Aucune action requise. Poursuivre la surveillance continue.
+                            </div>
+                        </div>
+                    </div>
+                    """, unsafe_allow_html=True)
 
             with g2:
-                st.markdown("##### Niveau de Remplissage de la Retenue")
+                st.markdown("##### Remplissage de la Retenue")
                 max_gauge_ft = max(600.0, elevation_ft + 100)
                 df_g2 = pd.DataFrame({
                     'Indicateur': ['Niveau actuel', 'Hauteur disponible'],
                     'Valeur (ft)': [elevation_ft, max(0.0, max_gauge_ft - elevation_ft)]
                 })
-                st.dataframe(
-                    df_g2,
-                    column_config={"Valeur (ft)": st.column_config.ProgressColumn("Jauge relative", format="%.1f ft", min_value=0, max_value=max_gauge_ft)},
-                    hide_index=True,
-                    use_container_width=True
-                )
-                
-                if not hydrology['is_realtime_elev']:
-                    st.info("Donnee specifiee par defaut a partir de la base geotechnique nationale NID.")
-                else:
-                    st.success("Capteurs hydro-statistiques en ligne et operationnels.")
+                st.dataframe(df_g2, column_config={"Valeur (ft)": st.column_config.ProgressColumn("Jauge", format="%.1f ft", min_value=0, max_value=max_gauge_ft)}, hide_index=True, use_container_width=True)
 
         with tab2:
-            st.markdown("##### Evolution des Facteurs Meteorologiques Locaux (Historique recent & Constats)")
+            st.markdown("##### Chroniques Meteorologiques")
             gm1, gm2 = st.columns(2)
-            
             with gm1:
-                st.markdown("###### Temperatures Extremes Observees (°C)")
-                st.line_chart(
-                    df_meteo_trend, 
-                    x='Date', 
-                    y=['Temp Min (°C)', 'Temp Max (°C)'], 
-                    color=['#0ea5e9', '#ef4444'], 
-                    use_container_width=True
-                )
-                
+                st.markdown("###### Temperatures Extremes (°C)")
+                st.line_chart(df_meteo_trend, x='Date', y=['Temp Min (°C)', 'Temp Max (°C)'], color=['#0ea5e9', '#ef4444'], use_container_width=True)
             with gm2:
-                st.markdown("###### Histogramme des Precipitations Reelles (mm)")
-                st.bar_chart(
-                    df_meteo_trend, 
-                    x='Date', 
-                    y='Précipitations (mm)', 
-                    color='#4f46e5', 
-                    use_container_width=True
-                )
+                st.markdown("###### Historique Precipitations (mm)")
+                st.bar_chart(df_meteo_trend, x='Date', y='Précipitations (mm)', color='#4f46e5', use_container_width=True)
 else:
-    # Page de garde epuree et explicative au chargement de l'application
     st.markdown("""
     <div style="background-color: #ffffff; padding: 40px; border-radius: 12px; border: 1px solid #e2e8f0; text-align: center; margin-top: 20px;">
-        <h4 style="color: #64748b; font-weight: 500;">Pret pour l'acquisition des donnees</h4>
-        <p style="color: #94a3b8; max-width: 500px; margin: 10px auto 25px auto;">Selectionnez une station hydrologique dans le panneau lateral gauche puis cliquez sur le bouton de synchronisation pour generer les analyses de debits et les graphiques meteo.</p>
+        <h4 style="color: #64748b; font-weight: 500;">Prêt pour l'analyse</h4>
+        <p style="color: #94a3b8; max-width: 500px; margin: 10px auto 25px auto;">Sélectionnez une station à gauche puis cliquez sur Synchroniser.</p>
     </div>
     """, unsafe_allow_html=True)
